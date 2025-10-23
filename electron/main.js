@@ -1,11 +1,11 @@
-import { app, BrowserWindow, Menu } from 'electron';
+import electron from 'electron';
+const { app, BrowserWindow, Menu } = electron;
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Set ELECTRON environment variable
 process.env.ELECTRON = 'true';
 
 let mainWindow;
@@ -19,23 +19,23 @@ function createWindow() {
       contextIsolation: true,
       enableRemoteModule: false
     },
-    icon: path.join(__dirname, '../public/favicon.ico') // Optional: add an icon
+    icon: path.join(__dirname, '../public/favicon.ico')
   });
 
-  // Load the local server
-  mainWindow.loadURL('http://localhost:3000');
-
-  // Open DevTools in development
   if (process.env.NODE_ENV === 'development') {
+    // Local dev (React/Vite running on localhost)
+    mainWindow.loadURL('http://localhost:3000');
     mainWindow.webContents.openDevTools();
+  } else {
+    // Production (Render, built static files)
+    mainWindow.loadFile(path.join(__dirname, '../frontend/build/index.html'));
   }
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 
-  // Create menu
-  const template = [
+  const menuTemplate = [
     {
       label: 'File',
       submenu: [
@@ -64,27 +64,22 @@ function createWindow() {
     }
   ];
 
-  const menu = Menu.buildFromTemplate(template);
+  const menu = Menu.buildFromTemplate(menuTemplate);
   Menu.setApplicationMenu(menu);
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow();
+
+  import('../index.js')
+    .then(() => console.log('🚀 Express server running inside Electron'))
+    .catch(err => console.error('❌ Failed to start Express server:', err));
+});
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
-});
-
-// Start the Express server
-import('../index.js').then(expressApp => {
-  console.log('🚀 Express server running inside Electron');
-}).catch(err => {
-  console.error('❌ Failed to start Express server:', err);
+  if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
